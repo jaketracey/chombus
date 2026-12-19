@@ -19,10 +19,6 @@
       touch-action: none;
     }
     body {
-      background: linear-gradient(45deg,
-        #ff006e, #ff8500, #ffd700, #00ff7f, #00bfff, #8a2be2, #ff1493);
-      background-size: 400% 400%;
-      animation: gradientShift 18s ease infinite;
       perspective: 1400px;
       perspective-origin: 50% 45%;
     }
@@ -34,11 +30,6 @@
         radial-gradient(circle at 80% 70%, rgba(255,215,0,0.22), transparent 40%);
       pointer-events: none;
       z-index: -1;
-    }
-    @keyframes gradientShift {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
     }
 
     /* Top marquee */
@@ -107,8 +98,7 @@
       font-weight: 900;
       margin: 0;
       letter-spacing: 0.08em;
-      text-shadow: 4px 4px 0 rgba(0,0,0,0.5);
-      filter: drop-shadow(0 0 18px rgba(255,255,255,0.4));
+      text-shadow: 4px 4px 0 rgba(0,0,0,0.5), 0 0 36px rgba(255,255,255,0.4);
       transform-style: preserve-3d;
       z-index: 7;
       white-space: nowrap;
@@ -255,7 +245,6 @@
       transform: translate(-50%, 0);
       will-change: transform;
       z-index: 5;
-      animation: bowlGlow 2.4s ease-in-out infinite;
     }
     #bowl img {
       width: 100%; height: 100%;
@@ -269,10 +258,6 @@
       justify-content: center;
       font-size: 3rem;
       background: white;
-    }
-    @keyframes bowlGlow {
-      0%, 100% { box-shadow: 0 0 0 4px white, 0 0 50px rgba(255,215,0,0.85), 0 0 100px rgba(255,215,0,0.45), 0 12px 30px rgba(0,0,0,0.5); }
-      50% { box-shadow: 0 0 0 4px white, 0 0 80px rgba(255,215,0,1), 0 0 160px rgba(255,215,0,0.7), 0 12px 30px rgba(0,0,0,0.5); }
     }
 
     /* Score popup */
@@ -322,7 +307,7 @@
       position: absolute;
       font-size: 1.2rem;
       pointer-events: none;
-      filter: drop-shadow(0 0 6px rgba(255,255,255,0.85));
+      text-shadow: 0 0 12px rgba(255,255,255,0.85);
     }
 
     /* Custom cursor */
@@ -340,7 +325,7 @@
       align-items: center;
       justify-content: center;
       font-size: 1.7rem;
-      filter: drop-shadow(0 0 10px rgba(255,215,0,0.9)) drop-shadow(0 0 20px rgba(255,255,255,0.5));
+      text-shadow: 0 0 20px rgba(255,215,0,0.9), 0 0 40px rgba(255,255,255,0.5);
       will-change: transform;
       animation: cursorPulse 1s ease-in-out infinite;
     }
@@ -353,7 +338,7 @@
       pointer-events: none;
       z-index: 998;
       font-size: 1rem;
-      filter: drop-shadow(0 0 8px rgba(255,215,0,0.9));
+      text-shadow: 0 0 16px rgba(255,215,0,0.9);
       will-change: transform, opacity;
     }
     @media (hover: none) {
@@ -422,17 +407,11 @@
       border-radius: 999px;
       border: 4px solid white;
       background: linear-gradient(45deg, #ff006e, #ff8500, #ffd700, #00bfff, #8a2be2);
-      background-size: 300% 300%;
       color: white;
       text-shadow: 2px 2px 0 black;
       box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 40px rgba(255,215,0,0.45);
-      animation: btnGradient 5s ease infinite, btnWobble 1.8s ease-in-out infinite;
+      animation: btnWobble 1.8s ease-in-out infinite;
       transition: transform 0.18s;
-    }
-    @keyframes btnGradient {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
     }
     @keyframes btnWobble {
       0%, 100% { transform: rotate(-2deg); }
@@ -514,8 +493,9 @@
       .hint { font-size: 0.7rem; }
     }
   </style>
+  <link rel="stylesheet" href="../rainbow.css">
 </head>
-<body>
+<body class="waiting">
 
   <div class="marquee" aria-hidden="true">
     <div class="marquee-track">
@@ -573,6 +553,8 @@
     <a href="../" class="btn-link">← back to chombus</a>
   </div>
 
+  <script src="../drift.js"></script>
+  <script src="effects.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script>
     // ---------- GSAP fallback (in case CDN blocked) ----------
@@ -661,10 +643,11 @@
     // ---------- Manifest ----------
     async function loadManifest() {
       try {
-        const res = await fetch('../manifest.json?t=' + Date.now());
+        const res = await fetch('../manifest.json', { cache: 'no-cache' });
         if (res.ok) {
           const data = await res.json();
-          state.photos = Array.isArray(data.photos) ? data.photos.map(p => '../' + p) : [];
+          const images = data.thumbs || data.photos;
+          state.photos = Array.isArray(images) ? images.map(p => '../' + p) : [];
         }
       } catch (e) {
         console.warn('manifest fetch failed', e);
@@ -685,10 +668,6 @@
         ph.textContent = '🐶';
         bowl.appendChild(ph);
       }
-      // Compute width once after layout
-      requestAnimationFrame(() => {
-        state.bowlW = bowl.offsetWidth;
-      });
     }
 
     function updateHud() {
@@ -703,7 +682,7 @@
       const min = half + 4;
       const max = window.innerWidth - half - 4;
       state.bowlX = Math.max(min, Math.min(max, x));
-      bowl.style.left = state.bowlX + 'px';
+      bowl.style.translate = (state.bowlX - innerWidth / 2) + 'px';
     }
 
     let pointerActive = false;
@@ -787,7 +766,7 @@
 
       const faller = {
         el,
-        x,
+        x, startX: x,
         y: -120,
         vx: wobble,
         vy: speed,
@@ -803,7 +782,8 @@
     // ---------- Game loop ----------
     let lastFrame = 0;
     function loop(ts) {
-      if (!state.running) { requestAnimationFrame(loop); return; }
+      if (!state.running) return;
+      if (lastFrame && ts - lastFrame < 15) { requestAnimationFrame(loop); return; }
       if (!lastFrame) lastFrame = ts;
       const dt = Math.min(0.05, (ts - lastFrame) / 1000);
       lastFrame = ts;
@@ -824,10 +804,10 @@
       }
 
       // Update fallers
-      const bowlRect = bowl.getBoundingClientRect();
-      const bowlCx = bowlRect.left + bowlRect.width / 2;
-      const bowlCy = bowlRect.top + bowlRect.height / 2;
-      const bowlR = bowlRect.width / 2;
+      // Keep the hitbox independent of the decorative pulse and screen shake.
+      const bowlR = state.bowlW / 2;
+      const bowlCx = state.bowlX;
+      const bowlCy = state.bowlY;
 
       for (let i = state.fallers.length - 1; i >= 0; i--) {
         const f = state.fallers[i];
@@ -837,7 +817,7 @@
         // Bounce off side walls a little
         if (f.x < 0) { f.x = 0; f.vx = Math.abs(f.vx); }
         if (f.x + f.w > window.innerWidth) { f.x = window.innerWidth - f.w; f.vx = -Math.abs(f.vx); }
-        f.el.style.transform = `translate3d(${f.x - parseFloat(f.el.style.left)}px, ${f.y + 120}px, 0) rotate(${f.rot}deg)`;
+        f.el.style.transform = `translate3d(${f.x - f.startX}px, ${f.y + 120}px, 0) rotate(${f.rot}deg)`;
 
         // Collision: circle-circle (approx)
         const fx = f.x + f.w / 2;
@@ -847,6 +827,7 @@
         const dist = Math.hypot(dx, dy);
         if (dist < (bowlR + f.w / 2) * 0.85 && fy > 0) {
           handleCatch(f, fx, fy);
+          if (!state.running) return; // gameOver already cleared the array
           f.el.remove();
           state.fallers.splice(i, 1);
           continue;
@@ -859,9 +840,8 @@
         }
       }
 
-      requestAnimationFrame(loop);
+      if (state.running) requestAnimationFrame(loop);
     }
-    requestAnimationFrame(loop);
 
     // ---------- Catch handling ----------
     function handleCatch(f, x, y) {
@@ -898,12 +878,11 @@
     }
 
     function bowlPulse(scale, color) {
-      G.fromTo(bowl,
-        { scale: scale, rotation: -8 },
-        { scale: 1, rotation: 0, duration: 0.45, ease: 'back.out(2)' }
-      );
+      bowl.animate([
+        {transform: `translateX(-50%) rotate(-8deg) scale(${scale})`},
+        {transform: 'translateX(-50%) rotate(0deg) scale(1)'}
+      ], {duration: 450, easing: 'cubic-bezier(.3333,1.6667,.6667,1)'});
       // Quick glow flash via box-shadow override
-      const orig = bowl.style.boxShadow;
       bowl.style.boxShadow = `0 0 0 4px white, 0 0 80px ${color}, 0 0 160px ${color}, 0 12px 30px rgba(0,0,0,0.5)`;
       setTimeout(() => { bowl.style.boxShadow = ''; }, 300);
     }
@@ -915,17 +894,7 @@
       el.style.left = x + 'px';
       el.style.top = y + 'px';
       stage.appendChild(el);
-      G.fromTo(el,
-        { scale: 0.4, opacity: 1, y: 0 },
-        {
-          scale: 1.4,
-          y: -120,
-          opacity: 0,
-          duration: 1.2,
-          ease: 'power2.out',
-          onComplete: () => el.remove()
-        }
-      );
+      scatter(el, {y: -120, duration: 1.2});
     }
 
     function flashRed() {
@@ -970,19 +939,12 @@
       el.style.left = (x - 45) + 'px';
       el.style.top = (y - 45) + 'px';
       document.body.appendChild(el);
-      G.fromTo(el,
-        { scale: 0, rotation: 0, opacity: 1 },
-        {
-          scale: 0.7 + Math.random() * 0.7,
-          rotation: (Math.random() - 0.5) * 720,
-          x: (Math.random() - 0.5) * 500,
-          y: -150 - Math.random() * 250,
-          opacity: 0,
-          duration: 1.6 + Math.random() * 0.9,
-          ease: 'power1.out',
-          onComplete: () => el.remove()
-        }
-      );
+      scatter(el, {
+        from: 0, scale: .7 + Math.random() * .7,
+        rotation: (Math.random() - .5) * 720,
+        x: (Math.random() - .5) * 500, y: -150 - Math.random() * 250,
+        duration: 1.6 + Math.random() * .9, easing: 'cubic-bezier(.3333,.6667,.6667,1)'
+      });
     }
 
     // ---------- Milestones ----------
@@ -1064,12 +1026,15 @@
       lastFrame = 0;
       updateHud();
       state.running = true;
+      document.body.classList.remove('waiting');
+      requestAnimationFrame(loop);
       // Bowl reset position
       setBowlX(window.innerWidth / 2);
     }
 
     function gameOver() {
       state.running = false;
+      document.body.classList.add('waiting');
       // Clear remaining fallers gracefully
       state.fallers.forEach(f => {
         G.to(f.el, { opacity: 0, scale: 0.4, duration: 0.4, onComplete: () => f.el.remove() });
@@ -1109,67 +1074,14 @@
     document.getElementById('play-again-btn').addEventListener('click', startGame);
 
     // ---------- Cursor + sparkles ----------
-    const cursor = document.getElementById('cursor');
-    let lastTrailAt = 0;
-    const trailGlyphs = ['✨', '⭐', '🌟', '💫', '⚡'];
+    startArcadeCursor();
 
-    function spawnTrail(x, y) {
-      const el = document.createElement('div');
-      el.className = 'cursor-trail';
-      el.textContent = trailGlyphs[Math.floor(Math.random() * trailGlyphs.length)];
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-      el.style.fontSize = (0.7 + Math.random() * 0.7) + 'rem';
-      document.body.appendChild(el);
-      G.fromTo(el,
-        { scale: 0.4, opacity: 1, rotation: 0 },
-        {
-          scale: 1.4,
-          x: (Math.random() - 0.5) * 70,
-          y: 25 + Math.random() * 50,
-          rotation: (Math.random() - 0.5) * 540,
-          opacity: 0,
-          duration: 0.9,
-          ease: 'power2.out',
-          onComplete: () => el.remove()
-        }
-      );
-    }
-
-    document.addEventListener('mousemove', (e) => {
-      if (cursor) {
-        cursor.style.left = e.clientX + 'px';
-        cursor.style.top = e.clientY + 'px';
-      }
-      const now = performance.now();
-      if (now - lastTrailAt > 36) {
-        spawnTrail(e.clientX, e.clientY);
-        lastTrailAt = now;
-      }
-    });
-
-    function spawnSparkle() {
-      const el = document.createElement('div');
-      el.className = 'sparkle';
-      const glyphs = ['✨', '⭐', '🌟', '💫', '⚡', '🔆'];
-      el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
-      el.style.left = Math.random() * 100 + 'vw';
-      el.style.top = Math.random() * 100 + 'vh';
-      el.style.fontSize = (0.9 + Math.random() * 1.4) + 'rem';
-      document.getElementById('sparkles').appendChild(el);
-      G.fromTo(el,
-        { scale: 0, rotation: 0, opacity: 0 },
-        {
-          scale: 1, rotation: 360, opacity: 1, duration: 0.5,
-          onComplete: () => G.to(el, { opacity: 0, scale: 0, duration: 0.6, onComplete: () => el.remove() })
-        }
-      );
-    }
-    setInterval(spawnSparkle, 240);
+    startArcadeSparkles();
 
     // Resize handler
     window.addEventListener('resize', () => {
       state.bowlW = bowl.offsetWidth;
+      state.bowlY = bowl.offsetTop + state.bowlW / 2;
       setBowlX(state.bowlX);
     });
 
@@ -1181,6 +1093,7 @@
       // Wait a beat for bowl layout, then center it
       requestAnimationFrame(() => {
         state.bowlW = bowl.offsetWidth;
+        state.bowlY = bowl.offsetTop + state.bowlW / 2;
         setBowlX(window.innerWidth / 2);
       });
     })();

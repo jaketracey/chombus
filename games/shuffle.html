@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bean Shuffle • Bean’s Arcade</title>
+  <link rel="stylesheet" href="../rainbow.css">
+  <link rel="stylesheet" href="arcade.css">
+  <style>
+    #board { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n),1fr); }
+    .piece {
+      border-radius: 8px; padding: 4px; display: flex; align-items: flex-start;
+      border: 1.5px solid white; color: white; background-image: var(--picture);
+      background-size: calc(var(--n) * 100%) calc(var(--n) * 100%); background-origin: border-box;
+      touch-action: none;
+    }
+    .piece:enabled:hover { border-color: gold; }
+    .piece span { background: #150c28ce; padding: 3px 7px; border-radius: 12px; }
+    .piece.empty { visibility: hidden; }
+    #board.peek::after, #board.won::after {
+      content: ''; position: absolute; inset: 0; background: #47215b var(--picture) center / cover;
+    }
+    #board:not(.peek) .piece:focus-visible { outline-offset: -4px; }
+  </style>
+</head>
+<body>
+  <a href="../">← Shrine</a>
+  <main>
+    <h1>BEAN SHUFFLE</h1>
+    <div class="hud" id="score" role="status">Finding Bean…</div>
+    <div class="board" id="board" role="group" aria-label="Sliding photo tiles"></div>
+    <div class="actions">
+      <select id="size" aria-label="Puzzle size"><option value="3">3 × 3</option><option value="4">4 × 4</option></select>
+      <button id="peek" aria-pressed="false">Peek</button>
+      <button id="shuffle">Mix up</button>
+      <button id="photo" class="primary">Next Bean</button>
+    </div>
+    <p class="help">Tap a neighbour of the gap, swipe or use arrows to slide a tile. Put Bean back together in number order.</p>
+  </main>
+  <script src="arcade.js"></script>
+  <script>
+    const board = byId('board');
+    let n, tiles, blank, moves, solved, photos = [], photo = 0;
+    function neighbours(i) {
+      const result = [];
+      if (i % n) result.push(i-1);
+      if (i % n < n-1) result.push(i+1);
+      if (i >= n) result.push(i-n);
+      if (i < n*(n-1)) result.push(i+n);
+      return result;
+    }
+    function swap(i) {
+      [tiles[i], tiles[blank]] = [tiles[blank], tiles[i]];
+      blank = i;
+    }
+    function peek(on) {
+      board.classList.toggle('peek', on);
+      byId('peek').setAttribute('aria-pressed', String(on));
+      byId('peek').textContent = on ? 'Hide' : 'Peek';
+      for (const child of board.children) child.disabled = on || solved;
+    }
+    function shuffle() {
+      moves = 0;
+      n = Number(byId('size').value);
+      board.style.setProperty('--n', n);
+      if (photos.length) board.style.setProperty('--picture', 'url("' + photos[photo] + '")');
+      // Shuffle by legal slides, avoiding immediate reversals, so every deal has a solution.
+      do {
+        tiles = Array.from({length:n*n}, (_,i) => i);
+        blank = tiles.length - 1;
+        let previous = -1;
+        for (let j = 0; j < (n === 3 ? 18 : 44); j++) {
+          const choices = neighbours(blank).filter(i => i !== previous);
+          previous = blank;
+          swap(choices[Math.floor(Math.random()*choices.length)]);
+        }
+      } while (tiles.filter((tile, i) => tile !== i).length < n+1);
+      board.replaceChildren();
+      tiles.forEach((_,i) => {
+        const piece = document.createElement('button');
+        piece.append(document.createElement('span'));
+        piece.onclick = () => move(i);
+        board.append(piece);
+      });
+      draw();
+      peek(false);
+    }
+    function draw(previousBlank) {
+      solved = tiles.every((value,i) => value === i);
+      board.classList.toggle('won',solved && photos.length > 0);
+      byId('peek').disabled = solved || !photos.length;
+      byId('photo').disabled = photos.length < 2;
+      tiles.forEach((value,i) => {
+        // Only two squares change during a slide. A win disables all tiles.
+        if (!solved && previousBlank != null && i !== blank && i !== previousBlank) return;
+        const piece = board.children[i];
+        piece.className = 'piece' + (i === blank ? ' empty' : '');
+        piece.firstChild.textContent = value+1;
+        piece.style.backgroundPosition = (value % n * 100 / (n-1)) + '% ' +
+          Math.floor(value / n) * 100 / (n-1) + '%';
+        piece.disabled = solved;
+      });
+      const best = record('chombus-shuffle-' + n, solved ? moves : 0);
+      byId('score').textContent = (solved ? '⭐ Whole Bean! · ' : '') + 'Moves ' + moves + ' · Best ' + best;
+    }
+    function move(i) {
+      if (solved || board.classList.contains('peek') || !neighbours(blank).includes(i)) return;
+      const old = blank;
+      swap(i);
+      moves++;
+      draw(old);
+      if (solved) byId('shuffle').focus({preventScroll:true});
+      else board.children[old].focus({preventScroll:true});
+    }
+    directions(dir => {
+      if (byId('size') === document.activeElement || !tiles) return;
+      move(blank - (Math.abs(dir) === 2 ? dir*n/2 : dir));
+    });
+    byId('peek').onclick = () => peek(!board.classList.contains('peek'));
+    byId('size').onchange = () => { shuffle(); byId('shuffle').focus(); };
+    byId('shuffle').onclick = shuffle;
+    byId('photo').onclick = () => { photo = (photo + 1) % photos.length; shuffle(); };
+    shuffle();
+    beanPhotos('portraits').then(list => {
+      if (!list.length) return;
+      photos = list;
+      photo = Math.max(0, list.findIndex(p => p.includes('4717')));
+      board.style.setProperty('--picture', 'url("' + photos[photo] + '")');
+      draw();
+    });
+  </script>
+</body>
+</html>

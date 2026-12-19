@@ -1,0 +1,57 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100dvh; overflow-x: hidden;
+  color: white; font: bold 1rem 'Comic Sans MS', 'Chalkboard SE', cursive;
+  user-select: none; -webkit-user-select: none;
+  text-align: center;
+}
+body::before { animation-play-state: paused; animation-delay: -4s; }
+body.playing::before { animation-play-state: running; }
+main {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(6px, 1.5vh, 15px); padding: 10px; min-height: 100dvh;
+}
+h1, p { margin: 0; }
+h1 {
+  font-size: clamp(1.55rem, min(7.6vw, 6vh), 3rem);
+  line-height: 1.15; letter-spacing: .04em; text-shadow: 2px 3px 0 #13051b;
+  background: #240a2be6; border: 3px solid white; border-radius: 18px;
+  padding: .06em .6em .15em; transform: rotate(-1deg); box-shadow: 0 3px 0 gold;
+}
+.hud, .help, a, button, select {
+  background: #1b0c2ce8; color: white;
+  border-radius: 24px; font: inherit; font-size: clamp(.78rem, 3.4vw, 1rem);
+  padding: .4rem .85rem;
+}
+.hud { color: gold; }
+.help { max-width: 580px; border-radius: 14px; }
+.actions { display: flex; gap: .5rem; justify-content: center; align-items: center; flex-wrap: wrap; }
+a, button, select {
+  border: 2px solid white; box-shadow: 0 2px 0 #340a3e88;
+  min-height: 42px; cursor: pointer; text-decoration: none; touch-action: manipulation;
+}
+a { position: absolute; left: 12px; top: 12px; z-index: 2; }
+body.embedded a { display: none; }
+button.primary, button[aria-pressed=true], .actions button:enabled:hover, a:hover {
+  color: #240e31; background: gold;
+}
+:focus-visible { outline: 3px solid #ff178a; outline-offset: 3px; }
+button:disabled { cursor: default; opacity: .6; }
+.board {
+  position: relative; width: min(92vw, 505px, max(234px, 100dvh - 255px)); aspect-ratio: 1;
+  margin: 5px 0; overflow: hidden; border: 4px solid white; border-radius: 18px;
+  box-shadow: 0 0 0 4px gold, 0 14px 30px #29012d66;
+  background: radial-gradient(circle, #512267, #160a32);
+  touch-action: none; container-type: inline-size;
+}
+.board.won { box-shadow: 0 0 0 5px gold, 0 0 42px 14px #fff99e; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  body:not(.embedded) main { padding-top: 63px; }
+  a { left: 50%; transform: translateX(-50%); }
+  button, select { padding-inline: .62rem; }
+}
+@media (max-height: 500px) and (min-width: 610px) {
+  main { display: grid; grid-template-columns: minmax(225px, 40vw) auto; grid-template-rows: repeat(4, auto); align-content: center; justify-items: center; }
+  .board { grid-area: 1 / 2 / -1 / 3; width: min(51vw, 87dvh); }
+}

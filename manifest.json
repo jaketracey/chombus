@@ -15,7 +15,47 @@
     "photos/img_7354.jpg",
     "photos/img_7367.jpg"
   ],
+  "thumbs": [
+    "photos/thumbs/img_0091.jpg.webp",
+    "photos/thumbs/img_1754.jpg.webp",
+    "photos/thumbs/img_2124.jpg.webp",
+    "photos/thumbs/img_2429.jpg.webp",
+    "photos/thumbs/img_3267.jpg.webp",
+    "photos/thumbs/img_4717.jpg.webp",
+    "photos/thumbs/img_5169.jpg.webp",
+    "photos/thumbs/img_5763.jpg.webp",
+    "photos/thumbs/img_5802.jpg.webp",
+    "photos/thumbs/img_7050.jpg.webp",
+    "photos/thumbs/img_7051.jpg.webp",
+    "photos/thumbs/img_7061.jpg.webp",
+    "photos/thumbs/img_7354.jpg.webp",
+    "photos/thumbs/img_7367.jpg.webp"
+  ],
+  "portraits": [
+    "photos/portraits/img_0091.jpg.webp",
+    "photos/portraits/img_1754.jpg.webp",
+    "photos/portraits/img_2124.jpg.webp",
+    "photos/portraits/img_2429.jpg.webp",
+    "photos/portraits/img_3267.jpg.webp",
+    "photos/portraits/img_4717.jpg.webp",
+    "photos/portraits/img_5169.jpg.webp",
+    "photos/portraits/img_5763.jpg.webp",
+    "photos/portraits/img_5802.jpg.webp",
+    "photos/portraits/img_7050.jpg.webp",
+    "photos/portraits/img_7051.jpg.webp",
+    "photos/portraits/img_7061.jpg.webp",
+    "photos/portraits/img_7354.jpg.webp",
+    "photos/portraits/img_7367.jpg.webp"
+  ],
   "songs": [
+    {
+      "file": "audio/bean-blue-blanket-waltz.mp3",
+      "title": "bean blue blanket waltz"
+    },
+    {
+      "file": "audio/bean-tiny-teeth-boogie.mp3",
+      "title": "bean tiny teeth boogie"
+    },
     {
       "file": "audio/chombus-bean-atmospheric-dark-ritual.mp3",
       "title": "chombus bean atmospheric dark ritual"

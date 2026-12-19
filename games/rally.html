@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bean Rally • Bean’s Arcade</title>
+  <link rel="stylesheet" href="../rainbow.css">
+  <link rel="stylesheet" href="arcade.css">
+  <style>
+    #board { cursor: crosshair; background: radial-gradient(ellipse, #48246a, #1d0c32); }
+    #board::after { content: ''; position: absolute; top: 50%; left: 0; width: 100%; border-top: 3px dashed #fffa; }
+    .bat {
+      position: absolute; width: 25%; height: 4%; border-radius: 3rem;
+      border: 2px solid white; box-shadow: 0 0 14px #ff6aaa; background: #ff2788;
+    }
+    #rival { top: 5%; }
+    #bat { top: 91%; background: #00dafa; box-shadow: 0 0 14px #24eeff; }
+    #ball {
+      position: absolute; left: 0; top: 0; z-index: 2;
+      width: 11%; height: 11%; display: grid; place-items: center; background: white center / cover;
+      border-radius: 50%; border: 3px solid gold; box-shadow: 0 0 14px #ffef6a; font-size: 8cqw;
+    }
+    body.playing :is(#ball, .bat) { will-change: transform; }
+    .side { position: absolute; width: 100%; color: #ff98dd88; font-size: 6cqw; top: 18%; }
+    .side.you { top: 70%; color: #78f8ffaa; }
+    #action { min-width: 9rem; }
+  </style>
+</head>
+<body>
+  <a href="../">← Shrine</a>
+  <main>
+    <h1>BEAN RALLY</h1>
+    <div id="score" role="status" class="hud"></div>
+    <div id="board" class="board" aria-label="Rally court. Move the blue paddle at the bottom.">
+      <div class="side">🛁 BATH</div>
+      <div class="side you">YOU 🐾</div>
+      <div id="rival" class="bat"></div>
+      <div id="bat" class="bat"></div>
+      <div id="ball">🐶</div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="action">Serve ▶</button>
+      <button id="restart">Restart</button>
+    </div>
+    <p class="help">Protect Bean from bath time! Drag or use ← → to steer blue. Aim with the paddle edges. Space serves or pauses. First to five wins.</p>
+  </main>
+  <script src="arcade.js"></script>
+  <script>
+    const board = byId('board'), bat = byId('bat'), rival = byId('rival'), ball = byId('ball');
+    const action = byId('action');
+    // Percent coordinates keep physics identical when the court resizes.
+    const radius = 5.5, half = 12.5;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    let player, cpu, x, y, vx, vy, hits, points, bath, mode, frame, last;
+    let best = 0;
+    const held = new Set();
+    try { best = Number(localStorage.getItem('chombus-rally-best')) || 0; } catch {}
+    beanPhotos('thumbs').then(photos => {
+      if (!photos.length) return;
+      ball.style.backgroundImage = 'url("' + (photos.find(p => p.includes('2429')) || photos[0]) + '")';
+      ball.textContent = '';
+    });
+    let drawnPlayer, drawnCpu;
+    function draw() {
+      if (player !== drawnPlayer) bat.style.transform = 'translateX(' + ((player-half)*4) + '%)';
+      if (cpu !== drawnCpu) rival.style.transform = 'translateX(' + ((cpu-half)*4) + '%)';
+      drawnPlayer = player;
+      drawnCpu = cpu;
+      ball.style.transform = 'translate(' + ((x-radius)*100/11) + '%, ' + ((y-radius)*100/11) + '%)';
+    }
+    function score() {
+      byId('score').textContent = 'You ' + points + ' · Bath ' + bath + ' · Rally ' + hits + ' · Best ' + best;
+    }
+    function stop(next, label) {
+      mode = next;
+      cancelAnimationFrame(frame);
+      held.clear();
+      action.textContent = label;
+      document.body.classList.remove('playing');
+    }
+    function reset() {
+      player = cpu = x = y = 50;
+      hits = points = bath = 0;
+      board.classList.remove('won');
+      stop('ready','Serve ▶');
+      score();
+      draw();
+    }
+    function toggle() {
+      if (mode === 'playing') return stop('paused','Resume ▶');
+      if (mode === 'done') reset();
+      if (mode === 'ready') {
+        hits = 0;
+        vx = (Math.random() < .5 ? -1 : 1) * 30;
+        vy = -62;
+        score();
+      }
+      mode = 'playing';
+      action.textContent = 'Pause Ⅱ';
+      document.body.classList.add('playing');
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+    function point(forPlayer) {
+      if (forPlayer) points++;
+      else bath++;
+      score();
+      if (points === 5 || bath === 5) {
+        board.classList.toggle('won', points === 5);
+        stop('done',points === 5 ? '🏆 Dry Bean! Play again' : '🫧 Bath time! Try again');
+      } else stop('ready', (forPlayer ? 'Your point!' : 'Bath scores!') + ' Serve ▶');
+      x = y = cpu = player = 50;
+    }
+    function rebound(paddle, dir) {
+      const offset = (x-paddle)/(half+radius);
+      if (Math.abs(offset) > 1) return point(dir > 0);
+      hits++;
+      if (hits > best) {
+        best = hits;
+        try { localStorage.setItem('chombus-rally-best', String(best)); } catch {}
+      }
+      const speed = Math.min(135, 69 + hits*4);
+      const angle = clamp(offset * 1.12 + vx*.0025, -1.05, 1.05);
+      vx = Math.sin(angle)*speed;
+      vy = dir*Math.cos(angle)*speed;
+      y = dir > 0 ? 9 + radius : 91 - radius;
+      score();
+    }
+    function tick(now) {
+      if (mode !== 'playing') return;
+      const dt = clamp((now-last)/1000, 0, .04);
+      // Limit updates on high-refresh displays. Integrate elapsed time, not frame count.
+      if (dt >= 1/65) {
+        last = now;
+        const direction = Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft'));
+        player = clamp(player + direction*115*dt, half, 100-half);
+        const target = vy < 0 ? x : 50;
+        cpu = clamp(cpu + clamp(target-cpu, -39*dt, 39*dt), half, 100-half);
+        x += vx*dt;
+        y += vy*dt;
+        if (x < radius || x > 100-radius) {
+          x = clamp(x,radius,100-radius);
+          vx = -vx;
+        }
+        if (vy < 0 && y <= 9+radius) rebound(cpu,1);
+        else if (vy > 0 && y >= 91-radius) rebound(player,-1);
+        draw();
+      }
+      if (mode === 'playing') frame = requestAnimationFrame(tick);
+    }
+    function steer(e) {
+      if (mode === 'paused' || mode === 'done') return;
+      const rect = board.getBoundingClientRect();
+      player = clamp((e.clientX-rect.left)/rect.width*100, half,100-half);
+      if (mode !== 'playing') draw();
+    }
+    board.onpointerdown = e => { board.setPointerCapture(e.pointerId); steer(e); };
+    board.onpointermove = steer;
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) toggle();
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        held.add(e.code);
+      }
+    });
+    document.addEventListener('keyup', e => held.delete(e.code));
+    function suspend() {
+      held.clear();
+      if (mode === 'playing') stop('paused','Resume ▶');
+    }
+    window.addEventListener('blur', suspend);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
+    action.onclick = toggle;
+    byId('restart').onclick = reset;
+    reset();
+  </script>
+</body>
+</html>

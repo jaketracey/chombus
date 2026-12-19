@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Blanket Quest • Bean’s Arcade</title>
+  <link rel="stylesheet" href="../rainbow.css">
+  <link rel="stylesheet" href="arcade.css">
+  <style>
+    #board { display: grid; grid-template-columns: repeat(6,1fr); grid-template-rows: repeat(6,1fr); }
+    .square { display: grid; place-items: center; font-size: 10cqw; border: 1px solid #ffffff1a; }
+    .lilac { background: #ffffff10; }
+    .cushion { border: 2px solid #e185ff; border-radius: 25%; background: #94245b; box-shadow: inset 0 -6px 0 #680249; }
+    .bed { background: #00bde6; border: 3px dashed #fff; border-radius: 25%; }
+    #bean {
+      position: absolute; width: 15.66%; height: 15.66%; top: .5%; left: .5%;
+      border: 3px solid gold; border-radius: 50%; background: white center / cover;
+      display: grid; place-items: center; font-size: 10cqw; box-shadow: 0 3px 9px #0008;
+    }
+    @media (prefers-reduced-motion:no-preference) { #bean { transition: transform .16s; } }
+    [data-dir] { width: 44px; padding: 0; font-size: 1.2rem; }
+    .actions { max-width: 520px; }
+    @media(max-width:520px) { .board { width: min(90vw, max(210px, 100dvh - 305px)); } }
+  </style>
+</head>
+<body>
+  <a href="../">← Shrine</a>
+  <main>
+    <h1>BLANKET QUEST</h1>
+    <div class="hud" id="score" role="status"></div>
+    <div class="board" id="board" role="img" aria-label="Bean’s slippery living room"><div id="bean">🐶</div></div>
+    <div class="actions">
+      <button data-dir="-1" aria-label="Left">←</button>
+      <button data-dir="-2" aria-label="Up">↑</button>
+      <button data-dir="2" aria-label="Down">↓</button>
+      <button data-dir="1" aria-label="Right">→</button>
+      <button id="undo">Undo</button>
+      <button id="reset">Restart</button>
+      <button id="next" class="primary" hidden>Next room ▶</button>
+    </div>
+    <p class="help">Swipe or use arrows. Bean slides until a cushion or wall stops him. Grab all 🧀 and stop on 🛏️ for a nap.</p>
+  </main>
+  <script src="arcade.js"></script>
+  <script>
+    const rooms = [
+      ['#.....', '....BC', '.#..#.', '......', '......', '.#Z...'],
+      ['#.C..Z', '......', '#B....', '...#..', '..#.#.', '....C.'],
+      ['......', '.#..#Z', '.....#', '.C..B.', '.#....', '.C#...'],
+      ['...C.C', 'C.#...', '##....', '...#B.', '.....Z', '.##...'],
+      ['.##..C', '.C.Z.#', '...#..', '....C.', '..#.#.', 'C.#B..'],
+      ['#..CC.', '......', 'B#Z...', '#C..##', '#.#.C.', '#..C..']
+    ];
+    const board = byId('board'), bean = byId('bean');
+    const squares = Array.from({length: 36}, () => board.appendChild(document.createElement('div')));
+    let room = 0, map, pos, cheese, won;
+    const steps = [];
+    beanPhotos('thumbs').then(photos => {
+      if (!photos.length) return;
+      bean.style.backgroundImage = 'url("' + (photos.find(p => p.includes('5763')) || photos[0]) + '")';
+      bean.textContent = '';
+    });
+    function start() {
+      map = rooms[room].join('');
+      pos = map.indexOf('B');
+      cheese = new Set();
+      steps.length = 0;
+      squares.forEach((cell,i) => {
+        if (map[i] === 'C') cheese.add(i);
+        cell.className = 'square ' + (map[i] === '#' ? 'cushion' : map[i] === 'Z' ? 'bed' :
+          (i % 6 + Math.floor(i / 6)) % 2 ? 'lilac' : '');
+      });
+      draw();
+    }
+    function draw() {
+      squares.forEach((cell,i) => {
+        const icon = cheese.has(i) ? '🧀' : map[i] === 'Z' ? '🛏️' : '';
+        if (cell.textContent !== icon) cell.textContent = icon;
+      });
+      // Each step is one sixth of the board's inner width on both axes.
+      bean.style.transform = `translate(${pos % 6 * 100 / 6}cqw, ${Math.floor(pos / 6) * 100 / 6}cqw)`;
+      won = !cheese.size && map[pos] === 'Z';
+      const best = record('chombus-blanket-' + room, won ? steps.length : 0);
+      const final = room === rooms.length - 1;
+      const label = won ? (final ? '👑 King of naps!' : '💤 Tucked in!') : 'Room ' + (room+1) + '/6 · 🧀 ' + cheese.size;
+      byId('score').textContent = label + ' · Moves ' + steps.length + ' · Best ' + best;
+      byId('undo').disabled = !steps.length;
+      byId('next').hidden = !won;
+      byId('next').textContent = final ? 'Play again' : 'Next room ▶';
+      board.classList.toggle('won', won);
+    }
+    function slide(direction) {
+      if (won) return;
+      const dx = Math.abs(direction) === 1 ? direction : 0;
+      const dy = dx ? 0 : direction / 2;
+      const previous = {pos, cheese: new Set(cheese)};
+      for (;;) {
+        const x = pos % 6 + dx, y = Math.floor(pos / 6) + dy;
+        if (x < 0 || x >= 6 || y < 0 || y >= 6 || map[y*6+x] === '#') break;
+        pos = y*6 + x;
+        cheese.delete(pos);
+      }
+      if (pos === previous.pos) return;
+      steps.push(previous);
+      draw();
+    }
+    byId('undo').onclick = () => {
+      if (!steps.length) return;
+      ({pos, cheese} = steps.pop());
+      draw();
+    };
+    byId('reset').onclick = start;
+    byId('next').onclick = () => { room = (room + 1) % rooms.length; start(); };
+    document.querySelectorAll('[data-dir]').forEach(btn => btn.onclick = () => slide(Number(btn.dataset.dir)));
+    directions(slide);
+    start();
+  </script>
+</body>
+</html>

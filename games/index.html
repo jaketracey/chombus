@@ -17,10 +17,6 @@
       overflow-x: hidden;
     }
     body {
-      background: linear-gradient(45deg,
-        #ff006e, #ff8500, #ffd700, #00ff7f, #00bfff, #8a2be2, #ff1493);
-      background-size: 400% 400%;
-      animation: gradientShift 18s ease infinite;
       min-height: 100vh;
       perspective: 1400px;
       perspective-origin: 50% 45%;
@@ -33,11 +29,6 @@
         radial-gradient(circle at 80% 70%, rgba(255,215,0,0.22), transparent 40%);
       pointer-events: none;
       z-index: -1;
-    }
-    @keyframes gradientShift {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
     }
 
     .marquee {
@@ -107,8 +98,7 @@
       margin: 1rem 0 0.5rem;
       letter-spacing: 0.06em;
       text-align: center;
-      text-shadow: 4px 4px 0 rgba(0,0,0,0.4);
-      filter: drop-shadow(0 0 30px rgba(255,255,255,0.35));
+      text-shadow: 4px 4px 0 rgba(0,0,0,0.4), 0 0 60px rgba(255,255,255,0.35);
       transform-style: preserve-3d;
       animation: titleSpin 14s linear infinite;
     }
@@ -303,7 +293,7 @@
       position: absolute;
       font-size: 1.2rem;
       pointer-events: none;
-      filter: drop-shadow(0 0 6px rgba(255,255,255,0.8));
+      text-shadow: 0 0 12px rgba(255,255,255,0.8);
     }
 
     /* Custom cursor */
@@ -321,7 +311,7 @@
       align-items: center;
       justify-content: center;
       font-size: 1.7rem;
-      filter: drop-shadow(0 0 10px rgba(255,215,0,0.9)) drop-shadow(0 0 20px rgba(255,255,255,0.5));
+      text-shadow: 0 0 20px rgba(255,215,0,0.9), 0 0 40px rgba(255,255,255,0.5);
       will-change: transform;
       animation: cursorPulse 1s ease-in-out infinite;
     }
@@ -334,7 +324,7 @@
       pointer-events: none;
       z-index: 998;
       font-size: 1rem;
-      filter: drop-shadow(0 0 8px rgba(255,215,0,0.9));
+      text-shadow: 0 0 16px rgba(255,215,0,0.9);
       will-change: transform, opacity;
     }
     @media (hover: none) {
@@ -357,6 +347,7 @@
       .card { padding: 1.3rem 1.1rem 1.5rem; }
     }
   </style>
+  <link rel="stylesheet" href="../rainbow.css">
 </head>
 <body>
   <div class="marquee" aria-hidden="true">
@@ -378,9 +369,18 @@
       <span>&nbsp;</span>
       <span>A</span><span>R</span><span>C</span><span>A</span><span>D</span><span>E</span>
     </h1>
-    <p class="subtitle">six games · one good boy · infinite chombus</p>
+    <p class="subtitle">nine games · one good boy · infinite chombus</p>
 
     <div class="grid" id="grid">
+      <a class="card" href="blanket.html" data-emoji="🧀" data-title="BLANKET QUEST" data-desc="Slide across the living room. Collect every cheese and tuck Bean in for a nap. Six rooms await.">
+        <span class="card-tag">LOGIC</span>
+      </a>
+      <a class="card" href="rally.html" data-emoji="🏓" data-title="BEAN RALLY" data-desc="Bean versus bath time. Defend the blue paddle and bounce him to five points.">
+        <span class="card-tag">DUEL</span>
+      </a>
+      <a class="card" href="shuffle.html" data-emoji="🧩" data-title="BEAN SHUFFLE" data-desc="Slide the tiles to put Bean back together. Two sizes, fourteen very good faces.">
+        <span class="card-tag">PUZZLE</span>
+      </a>
       <a class="card" href="catch.html" data-emoji="🥩" data-title="BEAN CATCH" data-desc="Treats falling from the sky. Catch the beans, dodge the broccoli. Bean believes in you.">
         <span class="card-tag">REFLEX</span>
       </a>
@@ -404,7 +404,8 @@
     <p class="footer-note">★ chombus.com · long may he reign ★</p>
   </main>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="../drift.js"></script>
+  <script src="effects.js"></script>
   <script>
     // Build cards (split title into spans for rainbow letters)
     function buildCards() {
@@ -413,6 +414,7 @@
         const emoji = card.dataset.emoji;
         const title = card.dataset.title;
         const desc = card.dataset.desc;
+        card.setAttribute('aria-label', title + '. ' + desc);
         const titleSpans = [...title].map(c =>
           c === ' ' ? '<span>&nbsp;</span>' : `<span>${c}</span>`
         ).join('');
@@ -430,10 +432,11 @@
     let photos = [];
     async function loadManifest() {
       try {
-        const res = await fetch('../manifest.json?t=' + Date.now());
+        const res = await fetch('../manifest.json', { cache: 'no-cache' });
         if (res.ok) {
           const data = await res.json();
-          photos = (Array.isArray(data.photos) ? data.photos : []).map(p => '../' + p);
+          const images = data.thumbs || data.photos;
+          photos = (Array.isArray(images) ? images : []).map(p => '../' + p);
         }
       } catch (e) {}
     }
@@ -459,87 +462,14 @@
         animateFloater(el);
       }
     }
-    function animateFloater(el) {
-      const drift = () => {
-        if (!window.gsap) return;
-        gsap.to(el, {
-          x: '+=' + ((Math.random() - 0.5) * window.innerWidth * 0.6),
-          y: '+=' + ((Math.random() - 0.5) * window.innerHeight * 0.6),
-          rotation: '+=' + ((Math.random() - 0.5) * 360),
-          duration: 9 + Math.random() * 12,
-          ease: 'sine.inOut',
-          onComplete: drift
-        });
-      };
-      drift();
-    }
-
     // Sparkles
-    function spawnSparkle() {
-      const el = document.createElement('div');
-      el.className = 'sparkle';
-      const glyphs = ['✨', '⭐', '🌟', '💫', '⚡', '🔆'];
-      el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
-      el.style.left = Math.random() * 100 + 'vw';
-      el.style.top = Math.random() * 100 + 'vh';
-      el.style.fontSize = (0.9 + Math.random() * 1.4) + 'rem';
-      document.getElementById('sparkles').appendChild(el);
-      if (window.gsap) {
-        gsap.fromTo(el,
-          { scale: 0, rotation: 0, opacity: 0 },
-          {
-            scale: 1, rotation: 360, opacity: 1, duration: 0.5,
-            onComplete: () => gsap.to(el, { opacity: 0, scale: 0, duration: 0.6, onComplete: () => el.remove() })
-          }
-        );
-      } else {
-        setTimeout(() => el.remove(), 1200);
-      }
-    }
-    setInterval(spawnSparkle, 240);
+    startArcadeSparkles();
 
     // Custom cursor + sparkle trail
-    const cursor = document.getElementById('cursor');
-    const trailGlyphs = ['✨', '⭐', '🌟', '💫', '⚡'];
-    let lastTrailAt = 0;
-    function spawnTrail(x, y) {
-      if (!window.gsap) return;
-      const el = document.createElement('div');
-      el.className = 'cursor-trail';
-      el.textContent = trailGlyphs[Math.floor(Math.random() * trailGlyphs.length)];
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-      el.style.fontSize = (0.7 + Math.random() * 0.7) + 'rem';
-      document.body.appendChild(el);
-      gsap.fromTo(el,
-        { scale: 0.4, opacity: 1, rotation: 0 },
-        {
-          scale: 1.4,
-          x: (Math.random() - 0.5) * 70,
-          y: 25 + Math.random() * 50,
-          rotation: (Math.random() - 0.5) * 540,
-          opacity: 0,
-          duration: 0.9,
-          ease: 'power2.out',
-          onComplete: () => el.remove()
-        }
-      );
-    }
-    document.addEventListener('mousemove', (e) => {
-      if (cursor) {
-        cursor.style.left = e.clientX + 'px';
-        cursor.style.top = e.clientY + 'px';
-      }
-      const now = performance.now();
-      if (now - lastTrailAt > 32) {
-        spawnTrail(e.clientX, e.clientY);
-        lastTrailAt = now;
-      }
-    });
+    startArcadeCursor(32);
 
     // Click confetti burst (skip on cards/back link so they navigate)
     function confettiBurst(x, y) {
-      if (!window.gsap) return;
       const burst = 8 + Math.floor(Math.random() * 5);
       for (let i = 0; i < burst; i++) {
         const el = document.createElement('div');
@@ -562,19 +492,12 @@
           el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:2.5rem;">🐶</div>`;
         }
         document.body.appendChild(el);
-        gsap.fromTo(el,
-          { scale: 0, rotation: 0, opacity: 1 },
-          {
-            scale: 0.6 + Math.random() * 1,
-            rotation: (Math.random() - 0.5) * 720,
-            x: (Math.random() - 0.5) * 500,
-            y: window.innerHeight - y + 100,
-            opacity: 0,
-            duration: 2 + Math.random() * 1.2,
-            ease: 'power1.in',
-            onComplete: () => el.remove()
-          }
-        );
+        scatter(el, {
+          from: 0, scale: .6 + Math.random(),
+          rotation: (Math.random() - .5) * 720,
+          x: (Math.random() - .5) * 500, y: innerHeight - y + 100,
+          duration: 2 + Math.random() * 1.2, easing: 'cubic-bezier(.3333,0,.6667,.3333)'
+        });
       }
     }
     document.addEventListener('click', (e) => {

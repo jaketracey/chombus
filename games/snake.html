@@ -19,10 +19,6 @@
       touch-action: none;
     }
     body {
-      background: linear-gradient(45deg,
-        #ff006e, #ff8500, #ffd700, #00ff7f, #00bfff, #8a2be2, #ff1493);
-      background-size: 400% 400%;
-      animation: gradientShift 18s ease infinite;
       perspective: 1400px;
       perspective-origin: 50% 45%;
     }
@@ -34,11 +30,6 @@
         radial-gradient(circle at 80% 70%, rgba(255,215,0,0.22), transparent 40%);
       pointer-events: none;
       z-index: -1;
-    }
-    @keyframes gradientShift {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
     }
 
     .marquee {
@@ -104,8 +95,7 @@
       font-weight: 900;
       margin: 0;
       letter-spacing: 0.08em;
-      text-shadow: 4px 4px 0 rgba(0,0,0,0.5);
-      filter: drop-shadow(0 0 18px rgba(255,255,255,0.4));
+      text-shadow: 4px 4px 0 rgba(0,0,0,0.5), 0 0 36px rgba(255,255,255,0.4);
       transform-style: preserve-3d;
       z-index: 7;
       white-space: nowrap;
@@ -177,22 +167,31 @@
       align-items: center;
       justify-content: center;
     }
-    #board-wrap {
-      position: relative;
+    #board-wrap { position: relative; isolation: isolate; }
+    /* Paint the frame, grid and shadows once, behind the changing canvas. */
+    #board-wrap::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
       filter: drop-shadow(0 0 40px rgba(255,215,0,0.5)) drop-shadow(0 30px 60px rgba(0,0,0,0.45));
-    }
-    #board {
-      display: block;
       border: 5px solid white;
       border-radius: 22px;
       background:
         repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 100%),
         repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 100%),
+        radial-gradient(circle, rgba(255,215,0,.10) 14%, transparent 99%),
         radial-gradient(ellipse 80% 60% at 50% 50%, rgba(0,0,0,0.55), rgba(0,0,0,0.78));
       box-shadow:
         0 0 0 5px gold,
         0 0 60px rgba(255,215,0,0.45) inset,
         0 0 100px rgba(255,215,0,0.4);
+    }
+
+    #board {
+      display: block;
+      border: 5px solid transparent;
+      border-radius: 22px;
     }
 
     .popup {
@@ -239,7 +238,7 @@
       position: absolute;
       font-size: 1.2rem;
       pointer-events: none;
-      filter: drop-shadow(0 0 6px rgba(255,255,255,0.85));
+      text-shadow: 0 0 12px rgba(255,255,255,0.85);
     }
 
     @media (hover: hover) {
@@ -256,7 +255,7 @@
       align-items: center;
       justify-content: center;
       font-size: 1.7rem;
-      filter: drop-shadow(0 0 10px rgba(255,215,0,0.9)) drop-shadow(0 0 20px rgba(255,255,255,0.5));
+      text-shadow: 0 0 20px rgba(255,215,0,0.9), 0 0 40px rgba(255,255,255,0.5);
       will-change: transform;
       animation: cursorPulse 1s ease-in-out infinite;
     }
@@ -269,7 +268,7 @@
       pointer-events: none;
       z-index: 998;
       font-size: 1rem;
-      filter: drop-shadow(0 0 8px rgba(255,215,0,0.9));
+      text-shadow: 0 0 16px rgba(255,215,0,0.9);
       will-change: transform, opacity;
     }
     @media (hover: none) {
@@ -333,17 +332,11 @@
       border-radius: 999px;
       border: 4px solid white;
       background: linear-gradient(45deg, #ff006e, #ff8500, #ffd700, #00bfff, #8a2be2);
-      background-size: 300% 300%;
       color: white;
       text-shadow: 2px 2px 0 black;
       box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 40px rgba(255,215,0,0.45);
-      animation: btnGradient 5s ease infinite, btnWobble 1.8s ease-in-out infinite;
+      animation: btnWobble 1.8s ease-in-out infinite;
       transition: transform 0.18s;
-    }
-    @keyframes btnGradient {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
     }
     @keyframes btnWobble {
       0%, 100% { transform: rotate(-2deg); }
@@ -422,8 +415,9 @@
       .hint { font-size: 0.7rem; white-space: normal; max-width: 90vw; }
     }
   </style>
+  <link rel="stylesheet" href="../rainbow.css">
 </head>
-<body>
+<body class="waiting">
 
   <div class="marquee" aria-hidden="true">
     <div class="marquee-track">
@@ -481,6 +475,8 @@
     <a href="../" class="btn-link">← back to chombus</a>
   </div>
 
+  <script src="../drift.js"></script>
+  <script src="effects.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script>
     const hasGsap = typeof window.gsap !== 'undefined';
@@ -536,10 +532,11 @@
     // ---------- Manifest + photo preload ----------
     async function loadManifest() {
       try {
-        const res = await fetch('../manifest.json?t=' + Date.now());
+        const res = await fetch('../manifest.json', { cache: 'no-cache' });
         if (res.ok) {
           const data = await res.json();
-          state.photos = Array.isArray(data.photos) ? data.photos.map(p => '../' + p) : [];
+          const images = data.thumbs || data.photos;
+          state.photos = Array.isArray(images) ? images.map(p => '../' + p) : [];
         }
       } catch (e) { console.warn('manifest fetch failed', e); }
     }
@@ -558,9 +555,9 @@
       // Available room (account for marquee + title + hud + hint)
       const availW = window.innerWidth - 32;
       const availH = window.innerHeight - 200; // top chrome ~ 140, bottom hint ~ 60
-      const square = Math.min(availW, availH);
+      const square = Math.max(44, Math.min(availW, availH));
       // Choose grid based on screen size: tighter on mobile
-      const gridSize = window.innerWidth < 640 ? 18 : 22;
+      const gridSize = state.running ? state.cols : (window.innerWidth < 640 ? 18 : 22);
       state.cols = state.rows = gridSize;
       state.cellSize = Math.floor(square / gridSize);
       const px = state.cellSize * gridSize;
@@ -589,7 +586,8 @@
       for (let y = 0; y < state.rows; y++) {
         for (let x = 0; x < state.cols; x++) {
           if (!state.snake.some(s => s.x === x && s.y === y) &&
-              !(state.goldenActive && state.goldenActive.x === x && state.goldenActive.y === y)) {
+              !(state.goldenActive && state.goldenActive.x === x && state.goldenActive.y === y) &&
+              !(state.treat && state.treat.x === x && state.treat.y === y)) {
             free.push({ x, y });
           }
         }
@@ -637,18 +635,15 @@
 
       // Eat?
       let grew = 0;
-      let ateGolden = false;
       if (state.treat && state.treat.x === next.x && state.treat.y === next.y) {
         grew = 1;
         state.score += 1;
-        state.treat = spawnTreat();
         onEat(false);
       }
       if (state.goldenActive && state.goldenActive.x === next.x && state.goldenActive.y === next.y) {
         grew += 3;
         state.score += 3;
         state.goldenActive = null;
-        ateGolden = true;
         state.speedBoostUntil = performance.now() + 2400;
         onEat(true);
       }
@@ -663,13 +658,17 @@
         }
       }
       state.length = state.snake.length;
+      // Reserve the new head before placing a snack.
+      if (grew === 1) state.treat = spawnTreat();
 
       if (state.score > state.high) {
         state.high = state.score;
         localStorage.setItem('chombus-snake-high', String(state.high));
       }
-      updateHud();
-      checkMilestones();
+      if (grew) {
+        updateHud();
+        checkMilestones();
+      }
     }
 
     function onEat(golden) {
@@ -687,6 +686,7 @@
 
     function gameOver(reason) {
       state.running = false;
+      document.body.classList.add('waiting');
       finalScoreEl.textContent = state.score;
       finalLenEl.textContent = state.length;
       finalHighEl.textContent = state.high;
@@ -849,20 +849,16 @@
 
     function render(now) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // subtle inner board glow
-      const grad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.width*0.1, canvas.width/2, canvas.height/2, canvas.width*0.7);
-      grad.addColorStop(0, 'rgba(255,215,0,0.10)');
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
       drawTreat(now);
       drawGolden(now);
       drawSnake();
     }
 
     // ---------- Loop ----------
-    let raf = 0;
+    let lastPaint = 0;
+    function requestPaint() {
+      if (state.running) requestAnimationFrame(loop);
+    }
     function loop(now) {
       if (state.running) {
         const speedMul = now < state.speedBoostUntil ? 0.6 : 1;
@@ -875,8 +871,18 @@
           maybeSpawnGolden(now);
         }
       }
-      render(now);
-      raf = requestAnimationFrame(loop);
+      // Movement is discrete. Cap the animated treats at 24 fps between ticks.
+      if (now === state.lastTick || now - lastPaint >= 1000 / 24) {
+        render(now);
+        lastPaint = now;
+      }
+      // Sleep between discrete steps and treat frames. Leave one frame of
+      // headroom and check the actual timestamp before advancing physics.
+      if (!state.running) return;
+      const deadline = Math.min(state.lastTick + state.tickMs, lastPaint + 1000 / 24);
+      const delay = deadline - performance.now() - 16;
+      if (delay > 0) setTimeout(requestPaint, delay);
+      else requestPaint();
     }
 
     // ---------- Input ----------
@@ -931,11 +937,7 @@
       el.style.left = x + 'px';
       el.style.top = y + 'px';
       document.body.appendChild(el);
-      G.fromTo(el,
-        { scale: 0.4, opacity: 1, y: 0 },
-        { scale: 1.4, y: -120, opacity: 0, duration: 1.2, ease: 'power2.out',
-          onComplete: () => el.remove() }
-      );
+      scatter(el, {y: -120, duration: 1.2});
     }
     function confettiBurst(x, y, count) {
       for (let i = 0; i < count; i++) {
@@ -954,19 +956,12 @@
       el.style.left = (x - 45) + 'px';
       el.style.top = (y - 45) + 'px';
       document.body.appendChild(el);
-      G.fromTo(el,
-        { scale: 0, rotation: 0, opacity: 1 },
-        {
-          scale: 0.7 + Math.random() * 0.7,
-          rotation: (Math.random() - 0.5) * 720,
-          x: (Math.random() - 0.5) * 500,
-          y: -150 - Math.random() * 250,
-          opacity: 0,
-          duration: 1.6 + Math.random() * 0.9,
-          ease: 'power1.out',
-          onComplete: () => el.remove()
-        }
-      );
+      scatter(el, {
+        from: 0, scale: .7 + Math.random() * .7,
+        rotation: (Math.random() - .5) * 720,
+        x: (Math.random() - .5) * 500, y: -150 - Math.random() * 250,
+        duration: 1.6 + Math.random() * .9, easing: 'cubic-bezier(.3333,.6667,.6667,1)'
+      });
     }
     function flashRed() {
       const flash = document.createElement('div');
@@ -1054,6 +1049,7 @@
     }
 
     function beginRound() {
+      fitBoard();
       state.score = 0;
       Object.keys(state.milestones).forEach(k => state.milestones[k] = false);
       resetSnake();
@@ -1063,6 +1059,8 @@
       state.speedBoostUntil = 0;
       state.lastTick = performance.now();
       state.running = true;
+      document.body.classList.remove('waiting');
+      requestAnimationFrame(loop);
       updateHud();
     }
 
@@ -1074,63 +1072,12 @@
     document.getElementById('play-again-btn').addEventListener('click', startGame);
 
     // ---------- Cursor + sparkles ----------
-    const cursor = document.getElementById('cursor');
-    let lastTrailAt = 0;
-    const trailGlyphs = ['✨', '⭐', '🌟', '💫', '⚡'];
-    function spawnTrail(x, y) {
-      const el = document.createElement('div');
-      el.className = 'cursor-trail';
-      el.textContent = trailGlyphs[Math.floor(Math.random() * trailGlyphs.length)];
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-      el.style.fontSize = (0.7 + Math.random() * 0.7) + 'rem';
-      document.body.appendChild(el);
-      G.fromTo(el,
-        { scale: 0.4, opacity: 1, rotation: 0 },
-        {
-          scale: 1.4,
-          x: (Math.random() - 0.5) * 70,
-          y: 25 + Math.random() * 50,
-          rotation: (Math.random() - 0.5) * 540,
-          opacity: 0,
-          duration: 0.9,
-          ease: 'power2.out',
-          onComplete: () => el.remove()
-        }
-      );
-    }
-    document.addEventListener('mousemove', (e) => {
-      if (cursor) {
-        cursor.style.left = e.clientX + 'px';
-        cursor.style.top = e.clientY + 'px';
-      }
-      const now = performance.now();
-      if (now - lastTrailAt > 36) {
-        spawnTrail(e.clientX, e.clientY);
-        lastTrailAt = now;
-      }
-    });
-    function spawnSparkle() {
-      const el = document.createElement('div');
-      el.className = 'sparkle';
-      const glyphs = ['✨', '⭐', '🌟', '💫', '⚡', '🔆'];
-      el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
-      el.style.left = Math.random() * 100 + 'vw';
-      el.style.top = Math.random() * 100 + 'vh';
-      el.style.fontSize = (0.9 + Math.random() * 1.4) + 'rem';
-      document.getElementById('sparkles').appendChild(el);
-      G.fromTo(el,
-        { scale: 0, rotation: 0, opacity: 0 },
-        {
-          scale: 1, rotation: 360, opacity: 1, duration: 0.5,
-          onComplete: () => G.to(el, { opacity: 0, scale: 0, duration: 0.6, onComplete: () => el.remove() })
-        }
-      );
-    }
-    setInterval(spawnSparkle, 240);
+    startArcadeCursor();
+    startArcadeSparkles();
 
     window.addEventListener('resize', () => {
       fitBoard();
+      if (!state.running) render(performance.now());
     });
 
     // ---------- Boot ----------
@@ -1141,7 +1088,7 @@
       resetSnake();
       state.treat = spawnTreat();
       updateHud();
-      raf = requestAnimationFrame(loop);
+      render(performance.now());
     })();
   </script>
 </body>

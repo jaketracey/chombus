@@ -1,0 +1,40 @@
+/* Slide a painted rainbow instead of repainting the viewport on every frame. */
+body {
+  isolation: isolate;
+  background: #ff9d24;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 400%;
+  pointer-events: none;
+  z-index: -3;
+  background: linear-gradient(45deg, #ff006e, #ff8500, #ffd700, #00ff7f, #00bfff, #8a2be2, #ff1493)
+              center / 100% 400%;
+  animation: rainbowDrift 9s ease-in-out infinite alternate;
+}
+@keyframes rainbowDrift {
+  to { transform: translate3d(-75%, 0, 0); }
+}
+body.resting::before,
+body.resting .shrine *, body.resting .marquee-track, body.resting .hint,
+body.resting .cursor-dot, body.resting .arcade-card-emoji {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before, .marquee-track, .cursor-dot, #title, #title span,
+  .card-emoji, .arcade-card-emoji, .arcade-btn, .hint, #bean-card, #bean-spinner {
+    animation-play-state: paused !important;
+  }
+  .bean-photo { transition: none !important; }
+  .sparkle, .cursor-trail { display: none; }
+}
+/* Catch and Snake show a translucent start / game-over screen. */
+body.waiting::before, body.waiting #title, body.waiting #title span,
+body.waiting .marquee-track { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .btn, #bean, .overlay h2, .card.idle, .card.matched, .back-inner, #ground::before {
+    animation-play-state: paused !important;
+  }
+}

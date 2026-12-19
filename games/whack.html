@@ -18,10 +18,6 @@
       -webkit-tap-highlight-color: transparent;
     }
     body {
-      background: linear-gradient(45deg,
-        #ff006e, #ff8500, #ffd700, #00ff7f, #00bfff, #8a2be2, #ff1493);
-      background-size: 400% 400%;
-      animation: gradientShift 18s ease infinite;
       perspective: 1400px;
       perspective-origin: 50% 45%;
     }
@@ -74,7 +70,7 @@
     .sparkle {
       position: absolute;
       pointer-events: none;
-      filter: drop-shadow(0 0 6px rgba(255,255,255,0.8));
+      text-shadow: 0 0 12px rgba(255,255,255,0.8);
     }
 
     /* marquee */
@@ -170,6 +166,8 @@
     }
 
     /* TITLE */
+    @keyframes turnTitle { to { transform: rotateY(360deg); } }
+    #title { animation: turnTitle 9s linear infinite; }
     #title-wrap {
       position: fixed;
       top: 5.7rem;
@@ -183,8 +181,7 @@
       font-weight: 900;
       margin: 0;
       letter-spacing: 0.06em;
-      text-shadow: 3px 3px 0 rgba(0,0,0,0.55);
-      filter: drop-shadow(0 0 18px rgba(255,255,255,0.35));
+      text-shadow: 3px 3px 0 rgba(0,0,0,0.55), 0 0 36px rgba(255,255,255,0.35);
       display: inline-block;
     }
     #title span {
@@ -338,7 +335,7 @@
       font-size: 1.5rem;
       z-index: 35;
       will-change: transform, opacity;
-      filter: drop-shadow(0 0 8px rgba(255,255,255,0.9));
+      text-shadow: 0 0 16px rgba(255,255,255,0.9);
     }
 
     /* MILESTONE banner */
@@ -480,7 +477,7 @@
       align-items: center;
       justify-content: center;
       font-size: 1.7rem;
-      filter: drop-shadow(0 0 10px rgba(255,215,0,0.9)) drop-shadow(0 0 20px rgba(255,255,255,0.5));
+      text-shadow: 0 0 20px rgba(255,215,0,0.9), 0 0 40px rgba(255,255,255,0.5);
       will-change: transform;
       animation: cursorPulse 1s ease-in-out infinite;
     }
@@ -493,7 +490,7 @@
       pointer-events: none;
       z-index: 998;
       font-size: 1rem;
-      filter: drop-shadow(0 0 8px rgba(255,215,0,0.9));
+      text-shadow: 0 0 16px rgba(255,215,0,0.9);
       will-change: transform, opacity;
     }
     @media (hover: none) {
@@ -527,6 +524,7 @@
       #grid { width: min(82vw, 60vh); }
     }
   </style>
+  <link rel="stylesheet" href="../rainbow.css">
 </head>
 <body>
   <div class="marquee" aria-hidden="true">
@@ -592,6 +590,8 @@
     </div>
   </div>
 
+  <script src="../drift.js"></script>
+  <script src="effects.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script>
     // ====== STATE ======
@@ -625,17 +625,17 @@
     ];
 
     const RAINBOW_COLORS = ['#ff1744','#ff9100','#ffea00','#00e676','#00b0ff','#b388ff','#ff4081','#ffd700','#00ffd5'];
-    const TRAIL_GLYPHS = ['✨', '⭐', '🌟', '💫', '⚡'];
     const SPARKLE_GLYPHS = ['✨', '⭐', '🌟', '💫', '⚡', '🔆', '💖'];
     const GROUCH_GLYPHS = ['🥦', '🧹', '🛁', '😾'];
 
     // ====== MANIFEST ======
     async function loadManifest() {
       try {
-        const res = await fetch('../manifest.json?t=' + Date.now());
+        const res = await fetch('../manifest.json', { cache: 'no-cache' });
         if (res.ok) {
           const data = await res.json();
-          state.photos = Array.isArray(data.photos) ? data.photos.map(p => '../' + p) : [];
+          const images = data.thumbs || data.photos;
+          state.photos = Array.isArray(images) ? images.map(p => '../' + p) : [];
         }
       } catch (e) {
         console.warn('Manifest fetch failed:', e);
@@ -666,75 +666,11 @@
         animateFloater(el);
       }
     }
-    function animateFloater(el) {
-      const drift = () => {
-        gsap.to(el, {
-          x: '+=' + ((Math.random() - 0.5) * window.innerWidth * 0.6),
-          y: '+=' + ((Math.random() - 0.5) * window.innerHeight * 0.6),
-          rotation: '+=' + ((Math.random() - 0.5) * 360),
-          duration: 10 + Math.random() * 14,
-          ease: 'sine.inOut',
-          onComplete: drift
-        });
-      };
-      drift();
-    }
-
     // ====== BACKGROUND SPARKLES ======
-    function spawnSparkle() {
-      const el = document.createElement('div');
-      el.className = 'sparkle';
-      el.textContent = SPARKLE_GLYPHS[Math.floor(Math.random() * SPARKLE_GLYPHS.length)];
-      el.style.left = Math.random() * 100 + 'vw';
-      el.style.top = Math.random() * 100 + 'vh';
-      el.style.fontSize = (0.9 + Math.random() * 1.4) + 'rem';
-      document.getElementById('sparkles').appendChild(el);
-      gsap.fromTo(el,
-        { scale: 0, rotation: 0, opacity: 0 },
-        {
-          scale: 1, rotation: 360, opacity: 1, duration: 0.5,
-          onComplete: () => gsap.to(el, { opacity: 0, scale: 0, duration: 0.6, onComplete: () => el.remove() })
-        }
-      );
-    }
-    setInterval(spawnSparkle, 240);
+    startArcadeSparkles();
 
     // ====== CURSOR ======
-    const cursor = document.getElementById('cursor');
-    let lastTrailAt = 0;
-    function spawnTrail(x, y) {
-      const el = document.createElement('div');
-      el.className = 'cursor-trail';
-      el.textContent = TRAIL_GLYPHS[Math.floor(Math.random() * TRAIL_GLYPHS.length)];
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-      el.style.fontSize = (0.7 + Math.random() * 0.7) + 'rem';
-      document.body.appendChild(el);
-      gsap.fromTo(el,
-        { scale: 0.4, opacity: 1, rotation: 0 },
-        {
-          scale: 1.4,
-          x: (Math.random() - 0.5) * 70,
-          y: 25 + Math.random() * 50,
-          rotation: (Math.random() - 0.5) * 540,
-          opacity: 0,
-          duration: 0.9,
-          ease: 'power2.out',
-          onComplete: () => el.remove()
-        }
-      );
-    }
-    document.addEventListener('mousemove', (e) => {
-      if (cursor) {
-        cursor.style.left = e.clientX + 'px';
-        cursor.style.top = e.clientY + 'px';
-      }
-      const now = performance.now();
-      if (now - lastTrailAt > 32) {
-        spawnTrail(e.clientX, e.clientY);
-        lastTrailAt = now;
-      }
-    });
+    startArcadeCursor(32);
 
     // ====== HOLES / GRID ======
     const HOLE_COUNT = 9;
@@ -829,9 +765,9 @@
           : 600 + Math.random() * 700;
 
       const t = setTimeout(() => {
+        state.popTimers.delete(t);
         if (info.hit) return;
         info.ducked = true;
-        state.popTimers.delete(t);
         // duck animation
         gsap.killTweensOf(bean);
         gsap.to(bean, {
@@ -990,19 +926,11 @@
         document.body.appendChild(el);
         const angle = Math.random() * Math.PI * 2;
         const dist = 60 + Math.random() * 140;
-        gsap.fromTo(el,
-          { x: '-50%', y: '-50%', scale: 0, opacity: 1, rotation: 0 },
-          {
-            x: 'calc(-50% + ' + Math.cos(angle) * dist + 'px)',
-            y: 'calc(-50% + ' + Math.sin(angle) * dist + 'px)',
-            scale: 1.4,
-            rotation: (Math.random() - 0.5) * 720,
-            opacity: 0,
-            duration: 0.7 + Math.random() * 0.5,
-            ease: 'power2.out',
-            onComplete: () => el.remove()
-          }
-        );
+        el.style.translate = '-50% -50%';
+        scatter(el, {
+          from: 0, x: Math.cos(angle) * dist, y: Math.sin(angle) * dist,
+          rotation: (Math.random() - .5) * 720, duration: .7 + Math.random() * .5
+        });
       }
     }
 
@@ -1209,11 +1137,6 @@
         e.preventDefault();
         document.getElementById('play-again').click();
       }
-    });
-
-    // ====== TITLE SPIN ======
-    gsap.to('#title', {
-      rotationY: 360, duration: 9, repeat: -1, ease: 'none', transformOrigin: '50% 50%'
     });
 
     // ====== INIT ======
